@@ -1,0 +1,223 @@
+<?php
+// auth/login.php
+require_once '../config/db_connect.php';
+session_start();
+$error = '';
+
+if ($_SERVER['REQUEST_METHOD'] == 'POST') {
+    // Server-side validation
+    $email = isset($_POST['email']) ? trim($_POST['email']) : '';
+    $password = isset($_POST['password']) ? $_POST['password'] : '';
+
+    if (empty($email) || empty($password)) {
+        $error = "Please fill in all fields.";
+    } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $error = "Please enter a valid email address.";
+    } else {
+        $stmt = $pdo->prepare("SELECT * FROM users WHERE email = ?");
+        $stmt->execute([$email]);
+        $user = $stmt->fetch();
+
+        if ($user && password_verify($password, $user['password'])) {
+            // Setup session variables
+            $_SESSION['user_id'] = $user['id'];
+            $_SESSION['role'] = $user['role'];
+            $_SESSION['name'] = $user['name'];
+
+            // Redirect based on role
+            if ($user['role'] === 'admin') {
+                header("Location: ../admin/index.php");
+            } elseif ($user['role'] === 'employer') {
+                header("Location: ../employer/index.php");
+            } else {
+                header("Location: ../seeker/index.php");
+            }
+            exit();
+        } else {
+            $error = "Invalid email or password.";
+        }
+    }
+}
+include '../includes/header.php'; 
+?>
+
+<style>
+    /* Modern UI Overrides for Login Page */
+    .login-wrapper {
+        padding: 5rem 5%;
+        min-height: 75vh;
+        background-color: #f4f7f6;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .login-card {
+        background: var(--white);
+        padding: 3rem;
+        border-radius: 12px;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.05);
+        width: 100%;
+        max-width: 450px;
+        border-top: 4px solid var(--primary-color);
+    }
+    .login-header {
+        text-align: center;
+        margin-bottom: 2.5rem;
+    }
+    .login-header h2 {
+        font-size: 2.2rem;
+        font-weight: 800;
+        color: var(--text-dark);
+        margin-bottom: 0.5rem;
+    }
+    .login-header p {
+        color: #64748b;
+        font-size: 1.05rem;
+    }
+    .form-group {
+        margin-bottom: 1.5rem;
+        text-align: left;
+    }
+    .form-group label {
+        display: block;
+        font-weight: 600;
+        color: #334155;
+        margin-bottom: 0.5rem;
+        font-size: 0.95rem;
+    }
+    .form-group input {
+        width: 100%;
+        padding: 14px;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        background-color: #f8fafc;
+        font-size: 1rem;
+        transition: all 0.3s ease;
+        font-family: inherit;
+    }
+    .form-group input:focus {
+        outline: none;
+        border-color: var(--primary-color);
+        background-color: #ffffff;
+        box-shadow: 0 0 0 3px rgba(0, 123, 255, 0.1);
+    }
+    .btn-submit {
+        background: var(--primary-color);
+        color: white;
+        border: none;
+        padding: 14px;
+        width: 100%;
+        border-radius: 8px;
+        font-size: 1.1rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        margin-top: 1rem;
+    }
+    .btn-submit:hover {
+        background: #0056b3;
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(0, 86, 179, 0.2);
+    }
+    .alert {
+        padding: 15px;
+        border-radius: 8px;
+        margin-bottom: 1.5rem;
+        font-weight: 600;
+        text-align: center;
+    }
+    .alert-error {
+        background: #fee2e2;
+        color: #b91c1c;
+        border: 1px solid #f87171;
+    }
+    .login-footer {
+        text-align: center;
+        margin-top: 2rem;
+        color: #64748b;
+        font-size: 0.95rem;
+    }
+    .login-footer a {
+        color: var(--primary-color);
+        text-decoration: none;
+        font-weight: 600;
+        transition: color 0.3s;
+    }
+    .login-footer a:hover {
+        color: #004494;
+        text-decoration: underline;
+    }
+    /* New CSS for Validation Errors */
+    .error-text {
+        color: #dc2626;
+        font-size: 0.85rem;
+        margin-top: 0.5rem;
+        display: block;
+        font-weight: 500;
+    }
+</style>
+
+<main class="login-wrapper">
+    <div class="login-card">
+        <div class="login-header">
+            <h2>Welcome Back</h2>
+            <p>Login to your Career Link account.</p>
+        </div>
+        
+        <?php if($error): ?>
+            <div class="alert alert-error"><?php echo $error; ?></div>
+        <?php endif; ?>
+
+        <form method="POST" action="" onsubmit="return validateLogin(this)">
+            <div class="form-group">
+                <label>Email Address</label>
+                <input type="text" name="email" id="email" placeholder="name@example.com">
+                <span id="emailError" class="error-text"></span>
+            </div>
+            
+            <div class="form-group">
+                <label>Password</label>
+                <input type="password" name="password" id="password" placeholder="••••••••">
+                <span id="passwordError" class="error-text"></span>
+            </div>
+            
+            <button type="submit" class="btn-submit">Login</button>
+        </form>
+
+        <div class="login-footer">
+            Don't have an account yet? <a href="register_seeker.php">Sign up as a Seeker</a> or <a href="register_employer.php">Employer</a>.
+        </div>
+    </div>
+</main>
+
+<script>
+    function validateLogin(form) {
+        // 1. Clear previous errors
+        document.getElementById("emailError").innerHTML = "";
+        document.getElementById("passwordError").innerHTML = "";
+        
+        let isValid = true;
+
+        // 2. Validate Email (Using Regex from notes)
+        const emailRegex = /^\w+([\.-]?\w+)*@\w+([\.-]?\w+)*(\.\w{2,3})+$/;
+        if (!emailRegex.test(form.email.value)) {
+            document.getElementById("emailError").innerHTML = "Please enter a valid email format.";
+            isValid = false;
+        }
+
+        // 3. Validate Password (Using Regex from notes)
+        const password = form.password.value;
+        const hasCapital = /[A-Z]/.test(password);
+        const hasSpecial = /[!@#$%^&*(),.?":{}|<>]/.test(password);
+
+        if (password.length < 6 || !hasCapital || !hasSpecial) {
+            document.getElementById("passwordError").innerHTML = "Password must be at least 6 characters, contain 1 uppercase letter, and 1 special character.";
+            isValid = false;
+        }
+
+        // 4. Final Step: Return true if no errors, false to stop submission
+        return isValid;
+    }
+</script>
+
+<?php include '../includes/footer.php'; ?>
